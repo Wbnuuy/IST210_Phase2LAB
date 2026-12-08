@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Doctors Catalog | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Master Catalog: Attending Doctors</h2>
+    <p class="text-muted mb-0">
+      Manage clinician availability (<code>Active</code>, <code>On-Call</code>, <code>Off-Duty</code>, <code>On-Leave</code>) and Enterprise Soft Deletes (<code>Is_Active</code>).
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if show_archived == 1 %}
+      <a href="{{ url_for('catalog_doctors', show_archived=0) }}" class="btn btn-outline-secondary">Hide Archived</a>
+    {% else %}
+      <a href="{{ url_for('catalog_doctors', show_archived=1) }}" class="btn btn-outline-secondary">Show Archived Doctors</a>
+    {% endif %}
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addDoctorModal">
+      <i class="bi bi-plus-circle me-1"></i>Add Doctor
+    </button>
+  </div>
+</div>
+
+<div class="alert alert-light border shadow-sm small mb-4">
+  <i class="bi bi-shield-lock text-primary me-1"></i>
+  <strong>Rule 1 & Soft-Delete Protection:</strong> Setting a doctor to <code>Off-Duty</code> or <code>On-Leave</code> blocks new appointment scheduling (Rule 1).
+  Deactivating (Soft Delete) sets <code>Is_Active = 0</code> instead of running <code>DELETE FROM Doctor</code>, preserving historical medical records & FK integrity.
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>Clinician Name</th>
+          <th>Specialty</th>
+          <th>Operational Status</th>
+          <th class="text-center">Assigned Visits</th>
+          <th>Catalog State</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in doctors %}
+          <tr class="{% if d.Is_Active == 0 %}table-secondary text-muted{% endif %}">
+            <td>#{{ d.Doctor_ID }}</td>
+            <td class="fw-semibold">Dr. {{ d.First_Name }} {{ d.Last_Name }}</td>
+            <td>{{ d.Specialty }}</td>
+            <td>
+              <span class="badge {% if d.Operational_Status == 'Active' %}bg-info{% elif d.Operational_Status == 'On-Call' %}bg-primary{% elif d.Operational_Status == 'Off-Duty' %}bg-warning{% else %}bg-danger{% endif %}">
+                {{ d.Operational_Status }}
+              </span>
+            </td>
+            <td class="text-center">{{ d.Assigned_Appointments }}</td>
+            <td>
+              {% if d.Is_Active == 1 %}
+                <span class="badge bg-success">Active</span>
+              {% else %}
+                <span class="badge bg-dark">Archived (Is_Active=0)</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editDoc{{ d.Doctor_ID }}">Edit</button>
+                <form method="POST" action="{{ url_for('toggle_doctor_active', doctor_id=d.Doctor_ID) }}" class="d-inline">
+                  <input type="hidden" name="new_active" value="{{ 0 if d.Is_Active == 1 else 1 }}">
+                  <button type="submit" class="btn btn-sm {% if d.Is_Active == 1 %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                    {{ 'Deactivate' if d.Is_Active == 1 else 'Reactivate' }}
+                  </button>
+                </form>
+                <form method="POST" action="{{ url_for('test_hard_delete_doctor', doctor_id=d.Doctor_ID) }}" class="d-inline">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Tests SQL ON DELETE NO ACTION FK constraint">
+                    Test Hard DELETE
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Edit Doctor Modals (placed outside table for valid HTML & solid modal backing) -->
+{% for d in doctors %}
+<div class="modal fade" id="editDoc{{ d.Doctor_ID }}" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" action="{{ url_for('update_doctor', doctor_id=d.Doctor_ID, show_archived=show_archived) }}" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Edit Dr. {{ d.First_Name }} {{ d.Last_Name }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">First Name</label>
+          <input type="text" name="first_name" class="form-control" value="{{ d.First_Name }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Last Name</label>
+          <input type="text" name="last_name" class="form-control" value="{{ d.Last_Name }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Specialty</label>
+          <input type="text" name="specialty" class="form-control" value="{{ d.Specialty }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Operational Status (Rule 1)</label>
+          <select name="operational_status" class="form-select">
+            {% for st in ['Active', 'On-Call', 'Off-Duty', 'On-Leave'] %}
+              <option value="{{ st }}" {% if d.Operational_Status == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<!-- Add Doctor Modal -->
+<div class="modal fade" id="addDoctorModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" action="{{ url_for('create_doctor') }}" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Add New Attending Doctor</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body row g-3">
+        <div class="col-md-6">
+          <label class="form-label">First Name</label>
+          <input type="text" name="first_name" class="form-control" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Last Name</label>
+          <input type="text" name="last_name" class="form-control" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Specialty</label>
+          <input type="text" name="specialty" class="form-control" placeholder="e.g., Emergency Medicine" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Operational Status</label>
+          <select name="operational_status" class="form-select">
+            <option value="Active">Active</option>
+            <option value="On-Call">On-Call</option>
+            <option value="Off-Duty">Off-Duty</option>
+            <option value="On-Leave">On-Leave</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Doctor</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

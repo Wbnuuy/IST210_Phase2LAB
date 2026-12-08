@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Active Operations Manifest (INNER JOIN) | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Active Operations Manifest (Multi-Table <code>INNER JOIN</code>)</h2>
+    <p class="text-muted mb-0">
+      Reconstructs normalized 3NF records across <code>Appointment</code> &bowtie; <code>Patient</code> &bowtie; <code>Doctor</code> &bowtie; <code>Invoice</code> with zero raw FK IDs.
+    </p>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="GET" action="{{ url_for('views_operations') }}" class="card mb-4">
+  <div class="card-body row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Search Patient, Doctor, or Chief Complaint</label>
+      <input type="text" name="q" class="form-control" value="{{ search_term }}" placeholder="e.g., Martinez, Jenkins, fever...">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Invoice Payment Status</label>
+      <select name="status" class="form-select">
+        <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Invoice Statuses</option>
+        <option value="Paid" {% if status_filter == 'Paid' %}selected{% endif %}>Paid</option>
+        <option value="Unpaid" {% if status_filter == 'Unpaid' %}selected{% endif %}>Unpaid</option>
+        <option value="Insurance Pending" {% if status_filter == 'Insurance Pending' %}selected{% endif %}>Insurance Pending</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel me-1"></i>Filter</button>
+      <a href="{{ url_for('views_operations') }}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<!-- 4-Table INNER JOIN Manifest -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-intersect me-2 text-primary"></i>4-Table Clinical & Billing Manifest (<code>INNER JOIN</code>)</span>
+    <span class="badge bg-primary">{{ manifest|length }} matched record(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Inv #</th>
+          <th>Visit Date</th>
+          <th>Patient</th>
+          <th>Attending Doctor</th>
+          <th>Diagnosis & Record</th>
+          <th class="text-end">Total</th>
+          <th class="text-end">Ins. Adj</th>
+          <th class="text-end">Paid</th>
+          <th class="text-end">Balance</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in manifest %}
+          <tr>
+            <td class="fw-semibold">#{{ row.Invoice_ID }}</td>
+            <td class="text-nowrap">{{ row.Appointment_DateTime }}</td>
+            <td>
+              <div class="fw-semibold">{{ row.Patient_Name }}</div>
+              <div class="text-muted">{{ row.Patient_Phone }}</div>
+            </td>
+            <td>
+              <div>{{ row.Doctor_Name }}</div>
+              <div class="text-muted">{{ row.Specialty }}</div>
+            </td>
+            <td>
+              <div>{{ row.Diagnosis or row.Reason_For_Visit }}</div>
+              <span class="badge bg-light text-dark border">{{ row.Record_Status }}</span>
+            </td>
+            <td class="text-end fw-semibold">${{ "%.2f"|format(row.Total_Amount) }}</td>
+            <td class="text-end text-info">${{ "%.2f"|format(row.Insurance_Adjustment) }}</td>
+            <td class="text-end text-success">${{ "%.2f"|format(row.Amount_Paid) }}</td>
+            <td class="text-end fw-bold {% if row.Balance_Due > 0 %}text-danger{% endif %}">${{ "%.2f"|format(row.Balance_Due) }}</td>
+            <td>
+              <span class="badge {% if row.Invoice_Status == 'Paid' %}bg-success{% elif row.Invoice_Status == 'Unpaid' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                {{ row.Invoice_Status }}
+              </span>
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('workflow_consultation', appointment_id=row.Appointment_ID) }}" class="btn btn-sm btn-outline-secondary">Chart</a>
+              {% if row.Invoice_Status != 'Paid' %}
+                <a href="{{ url_for('workflow_pay_invoice', invoice_id=row.Invoice_ID) }}" class="btn btn-sm btn-outline-success">Pay</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="11" class="text-center text-muted py-4">No matching operational records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 6-Table INNER JOIN: Historical vs Current Catalog Pricing -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-clock-history me-2 text-info"></i>Itemized Service Ledger (6-Table <code>INNER JOIN</code> &mdash; Rule 2 Historical Price Verification)</span>
+    <span class="badge bg-secondary">{{ line_items|length }} line items</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Inv #</th>
+          <th>Patient</th>
+          <th>Doctor</th>
+          <th>Service Rendered</th>
+          <th class="text-center">Qty</th>
+          <th class="text-end">Historical Price (Billed)</th>
+          <th class="text-end">Current Catalog Price</th>
+          <th class="text-end">Line Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for li in line_items %}
+          <tr>
+            <td>#{{ li.Invoice_ID }}</td>
+            <td>{{ li.Patient_Name }}</td>
+            <td>{{ li.Doctor_Name }}</td>
+            <td class="fw-semibold">{{ li.Service_Name }}</td>
+            <td class="text-center">{{ li.Quantity }}</td>
+            <td class="text-end fw-semibold">${{ "%.2f"|format(li.Historical_Price) }}</td>
+            <td class="text-end">
+              ${{ "%.2f"|format(li.Current_Catalog_Price) }}
+              {% if li.Price_Variance != 0 %}
+                <span class="badge bg-info text-dark ms-1">Rule 2 Preserved</span>
+              {% endif %}
+            </td>
+            <td class="text-end fw-bold">${{ "%.2f"|format(li.Line_Subtotal) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

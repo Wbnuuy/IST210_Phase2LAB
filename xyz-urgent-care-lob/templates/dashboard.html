@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Executive Dashboard | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Executive Operations & Financial Dashboard</h2>
+    <p class="text-muted mb-0">
+      Real-time SQL aggregates (<code>SUM</code>, <code>COUNT</code>, <code>AVG</code>, <code>GROUP BY</code>) + Polyglot KV Waiting Queue
+      {% if cache_hit %}
+        <span class="badge badge-med-soft ms-2"><i class="bi bi-lightning-charge-fill text-primary me-1"></i>KV Cache Hit (60s TTL)</span>
+      {% else %}
+        <span class="badge badge-med-soft ms-2"><i class="bi bi-database-check text-primary me-1"></i>Fresh SQL Query &rarr; Cached in KV</span>
+      {% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="POST" action="{{ url_for('dashboard') }}">
+      <input type="hidden" name="action" value="ai_brief">
+      <button type="submit" class="btn btn-primary">
+        <i class="bi bi-stars me-1"></i>Generate AI Executive Brief
+      </button>
+    </form>
+    <a href="{{ url_for('workflow_schedule') }}" class="btn btn-outline-primary">
+      <i class="bi bi-calendar-plus me-1"></i>New Walk-In Check-In
+    </a>
+    <a href="{{ url_for('workflow_checkout') }}" class="btn btn-success">
+      <i class="bi bi-receipt me-1"></i>Checkout & Bill
+    </a>
+  </div>
+</div>
+
+{% if ai_brief %}
+<div class="card border-primary border-2 mb-4 shadow-sm">
+  <div class="card-header bg-primary bg-opacity-10 text-primary d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-robot me-2"></i>AI Executive Operations Brief</span>
+    <span class="badge bg-primary">{{ ai_brief.engine }}</span>
+  </div>
+  <div class="card-body">
+    <p class="lead fs-6 mb-3">{{ ai_brief.summary }}</p>
+    {% if ai_brief.recommendations %}
+      <ul class="list-group list-group-flush">
+        {% for rec in ai_brief.recommendations %}
+          <li class="list-group-item px-0"><i class="bi bi-arrow-right-circle-fill text-primary me-2"></i>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Top KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-sm-6">
+    <div class="card kpi-card h-100 border-start border-4 border-primary">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase fw-semibold">Gross Billed Revenue</div>
+        <div class="fs-3 fw-bold text-primary kpi-value mt-1">${{ "%.2f"|format(kpis.Gross_Billed_Revenue or 0) }}</div>
+        <div class="small text-muted mt-1">Avg Invoice: ${{ "%.2f"|format(kpis.Avg_Invoice_Value or 0) }} (Max: ${{ "%.2f"|format(kpis.Max_Invoice_Value or 0) }})</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card kpi-card h-100 border-start border-4 border-success">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase fw-semibold">Net Patient Collected</div>
+        <div class="fs-3 fw-bold text-success kpi-value mt-1">${{ "%.2f"|format(kpis.Total_Collected or 0) }}</div>
+        <div class="small text-muted mt-1">Insurance Adj: ${{ "%.2f"|format(kpis.Total_Insurance_Covered or 0) }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card kpi-card h-100 border-start border-4 border-danger">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase fw-semibold">Outstanding Receivables (AR)</div>
+        <div class="fs-3 fw-bold text-danger kpi-value mt-1">${{ "%.2f"|format(kpis.Outstanding_AR or 0) }}</div>
+        <div class="small text-muted mt-1">{{ outstanding_accounts|length }} patient account(s) with open balance</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card kpi-card h-100 border-start border-4 border-warning">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase fw-semibold">Clinic Capacity & Queue</div>
+        <div class="fs-3 fw-bold kpi-value mt-1">{{ kpis.Available_Doctors or 0 }} <span class="fs-6 fw-normal text-muted">Docs Active/On-Call</span></div>
+        <div class="small text-muted mt-1">{{ kpis.Active_Patients or 0 }} Active Patients &middot; <strong>{{ kpis.Unbilled_Visits or 0 }}</strong> Unbilled Visits</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Doctor Productivity GROUP BY -->
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-person-lines-fill me-2 text-primary"></i>Clinician Productivity & Revenue (<code>GROUP BY Doctor</code>)</span>
+        <a href="{{ url_for('analytics') }}" class="btn btn-sm btn-outline-secondary">Full Analytics</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Doctor</th>
+              <th>Specialty</th>
+              <th>Status</th>
+              <th class="text-center">Visits</th>
+              <th class="text-end">Gross Billed</th>
+              <th class="text-end">Avg Bill</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in doctor_kpis %}
+              <tr>
+                <td class="fw-semibold">{{ d.Doctor_Name }}</td>
+                <td class="text-muted small">{{ d.Specialty }}</td>
+                <td>
+                  <span class="badge {% if d.Operational_Status == 'Active' %}bg-info{% elif d.Operational_Status == 'On-Call' %}bg-primary{% elif d.Operational_Status == 'Off-Duty' %}bg-warning{% else %}bg-danger{% endif %}">
+                    {{ d.Operational_Status }}
+                  </span>
+                </td>
+                <td class="text-center">{{ d.Visit_Count }}</td>
+                <td class="text-end fw-semibold">${{ "%.2f"|format(d.Gross_Billed or 0) }}</td>
+                <td class="text-end text-muted">${{ "%.2f"|format(d.Avg_Visit_Bill or 0) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Polyglot KV Queue + Unbilled Visits -->
+  <div class="col-lg-5 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-broadcast me-2 text-warning"></i>Live Digital Waiting Queue (Polyglot KV Store)</span>
+        <a href="{{ url_for('polyglot_inspector') }}" class="btn btn-sm btn-outline-secondary">Inspect KV</a>
+      </div>
+      <div class="card-body p-0">
+        {% if waiting_queue %}
+          <ul class="list-group list-group-flush">
+            {% for item in waiting_queue %}
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold">{{ item.patient_name }} <span class="badge bg-light text-dark border">#{{ item.appointment_id }}</span></div>
+                  <div class="small text-muted">{{ item.doctor_name }} &middot; Checked in {{ item.checked_in_at }}</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge {% if item.priority == 'Priority' %}bg-danger{% else %}bg-primary{% endif %}">{{ item.priority }}</span>
+                  <a href="{{ url_for('workflow_consultation', appointment_id=item.appointment_id) }}" class="btn btn-sm btn-outline-primary">Consult</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p-3 text-muted small">Waiting queue is currently empty.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-cash-coin me-2 text-danger"></i>Unbilled Visits Ready for Checkout</span>
+        <span class="badge bg-warning text-dark">{{ unbilled_visits|length }}</span>
+      </div>
+      <div class="card-body p-0">
+        {% if unbilled_visits %}
+          <ul class="list-group list-group-flush">
+            {% for u in unbilled_visits %}
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold">{{ u.Patient_Name }} <small class="text-muted">(Appt #{{ u.Appointment_ID }})</small></div>
+                  <div class="small text-muted">{{ u.Doctor_Name }} &middot; {{ u.Appointment_Status }} / {{ u.Record_Status }}</div>
+                </div>
+                <div class="d-flex gap-1">
+                  <a href="{{ url_for('workflow_consultation', appointment_id=u.Appointment_ID) }}" class="btn btn-sm btn-outline-secondary">Chart</a>
+                  <a href="{{ url_for('workflow_checkout', appointment_id=u.Appointment_ID) }}" class="btn btn-sm btn-success">Bill</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p-3 text-muted small">All non-canceled appointments have been invoiced.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if sql_backend == 'sqlite' %}
+<div class="mt-4 text-end">
+  <form method="POST" action="{{ url_for('admin_reset_demo') }}" class="d-inline" onsubmit="return confirm('Reset local SQLite demo database back to initial Phase 1 seed data?');">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Local Demo Seed Data
+    </button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

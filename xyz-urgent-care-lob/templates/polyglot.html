@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Polyglot Persistence Inspector (Extra Credit) | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Polyglot Persistence Inspector (Week 13-2 Extra Credit)</h2>
+    <p class="text-muted mb-0">
+      Demonstrates purposeful multi-model data architecture: <strong>Relational SQL (3NF)</strong> + <strong>Document Store (NoSQL)</strong> + <strong>Key-Value Store (TTL Cache)</strong>.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="POST" action="{{ url_for('polyglot_inspector') }}">
+      <input type="hidden" name="action" value="warm_cache">
+      <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-fire me-1"></i>Warm KPI KV Cache</button>
+    </form>
+    <form method="POST" action="{{ url_for('polyglot_inspector') }}">
+      <input type="hidden" name="action" value="invalidate_cache">
+      <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Invalidate KV Cache</button>
+    </form>
+  </div>
+</div>
+
+<!-- 3-Paradigm Architecture Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card h-100" style="border-top: 4px solid #8E95EA;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between">
+          <h6 class="fw-bold text-primary mb-1">1. Relational Engine (3NF SQL)</h6>
+          <span class="badge bg-primary">ACID</span>
+        </div>
+        <div class="small fw-semibold mb-2">{{ sql_backend_label }}</div>
+        <p class="small text-muted mb-0">
+          Authoritative system of record for 7 normalized tables (<code>Patient</code>, <code>Doctor</code>, <code>Appointment</code>, <code>Invoice</code>, <code>Invoice_Line_Item</code>). Enforces FK & CHECK constraints (Rules 1-5).
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100" style="border-top: 4px solid #86D8C2;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between">
+          <h6 class="fw-bold text-success mb-1">2. Document Store (NoSQL)</h6>
+          <span class="badge bg-success">{{ doc_status.mode|upper }}</span>
+        </div>
+        <div class="small fw-semibold mb-2">{{ doc_status.engine }}</div>
+        <p class="small text-muted mb-0">
+          Stores schema-flexible triage & vitals packets (<code>clinical_intake_docs</code>: {{ intake_docs|length }}) and immutable workflow/rule-violation logs (<code>audit_event_stream</code>: {{ audit_events|length }}).
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100" style="border-top: 4px solid #F4C983;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between">
+          <h6 class="fw-bold text-warning mb-1">3. Key-Value Store (TTL Cache)</h6>
+          <span class="badge bg-warning text-dark">{{ kv_status.mode|upper }}</span>
+        </div>
+        <div class="small fw-semibold mb-2">{{ kv_status.engine }}</div>
+        <p class="small text-muted mb-0">
+          Sub-ms cache for <code>kpi:dashboard_summary</code> and live <code>clinic:waiting_queue</code>.
+          Hits: <strong>{{ kv_snapshot.stats.hits }}</strong> | Misses: <strong>{{ kv_snapshot.stats.misses }}</strong> | Writes: <strong>{{ kv_snapshot.stats.writes }}</strong>.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Key-Value Store Live Keys -->
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-lightning-charge me-2 text-warning"></i>Key-Value Store Live Keys & TTL State</div>
+  <div class="card-body">
+    {% if kv_snapshot['keys'] %}
+      <div class="row g-3">
+        {% for item in kv_snapshot['keys'] %}
+          <div class="col-lg-6">
+            <div class="border rounded p-2 bg-light mb-2 d-flex justify-content-between align-items-center">
+              <code>{{ item.key }}</code>
+              <span class="badge bg-dark">TTL: {{ item.ttl_remaining }}s</span>
+            </div>
+            <pre class="json-box mb-0">{{ item.value | tojson(indent=2) }}</pre>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-muted small">No active keys in KV store right now. Visit the Dashboard or Schedule a patient to populate keys.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Document Store Collections -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-filetype-json me-2 text-success"></i>Collection: <code>clinical_intake_docs</code> (Schema-Flexible Triage)</div>
+      <div class="card-body">
+        <pre class="json-box mb-0" style="max-height:420px;">{{ intake_docs | tojson(indent=2) }}</pre>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-journal-code me-2 text-primary"></i>Collection: <code>audit_event_stream</code> (Immutable Event Log)</div>
+      <div class="card-body">
+        <pre class="json-box mb-0" style="max-height:420px;">{{ audit_events | tojson(indent=2) }}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

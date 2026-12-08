@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Workflow 1: Walk-In Check-In & Scheduling | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Workflow 1: Walk-In Check-In & Appointment Scheduling</h2>
+    <p class="text-muted mb-0">
+      Multi-store atomic workflow: SQL 3NF <code>Appointment</code> + NoSQL Document Triage Packet + KV Waiting Queue.
+    </p>
+  </div>
+  <span class="badge badge-rule px-3 py-2"><i class="bi bi-shield-check me-1"></i>Enforces Phase 1 Rule 1: Staff Availability Constraint</span>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-calendar2-plus me-2 text-primary"></i>Schedule & Capture Triage Intake</div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('workflow_schedule') }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Patient (Active Registry) *</label>
+            <select name="patient_id" class="form-select" required>
+              <option value="">-- Select Patient --</option>
+              {% for p in patients %}
+                <option value="{{ p.Patient_ID }}">
+                  {{ p.Patient_Name }} (DOB: {{ p.DOB }}) &mdash;
+                  {% if p.Verified_Policies > 0 %}Verified Ins ({{ p.Verified_Policies }}){% else %}Self-Pay / Unverified{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Attending Doctor *</label>
+            <select name="doctor_id" class="form-select" required>
+              <option value="">-- Select Doctor --</option>
+              {% for d in doctors %}
+                <option value="{{ d.Doctor_ID }}">
+                  {{ d.Doctor_Name }} ({{ d.Specialty }}) &mdash; [{{ d.Operational_Status }}]
+                  {% if d.Operational_Status in ('Off-Duty', 'On-Leave') %} &#9888; Rule 1 Blocked{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <div class="form-text text-danger">
+              Tip for Rule 1 Demo: Selecting a doctor marked <code>Off-Duty</code> (Dr. Vance) or <code>On-Leave</code> (Dr. Thorne) triggers a transaction <code>ROLLBACK</code>!
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Visit Date & Time *</label>
+              <input type="datetime-local" name="appointment_datetime" class="form-control" value="{{ default_dt }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Triage Priority (KV Queue)</label>
+              <select name="triage_priority" class="form-select">
+                <option value="Standard">Standard</option>
+                <option value="Priority">Priority</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Chief Complaint / Reason for Visit *</label>
+            <input type="text" name="reason_for_visit" class="form-control" placeholder="e.g., Persistent fever and sore throat x2 days" required>
+          </div>
+
+          <hr>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-success small text-uppercase"><i class="bi bi-filetype-json me-1"></i>Polyglot Document Store: Flexible Triage Packet</span>
+          </div>
+
+          <div class="row g-2 mb-2">
+            <div class="col-md-12">
+              <label class="form-label small">Clinical Intake Profile (Schema-Flexible)</label>
+              <select name="visit_profile" class="form-select form-select-sm">
+                <option value="Respiratory / Infectious">Respiratory / Infectious (Swab & Isolation Fields)</option>
+                <option value="Orthopedic / Injury">Orthopedic / Injury (Pain Scale & Mechanism)</option>
+                <option value="Wound / Laceration">Wound / Laceration (Tetanus & Suture Prep)</option>
+                <option value="General / Cardiac">General / Cardiac (ECG & Chest Screen)</option>
+              </select>
+            </div>
+            <div class="col-3">
+              <label class="form-label small">BP</label>
+              <input type="text" name="vital_bp" class="form-control form-control-sm" value="120/78">
+            </div>
+            <div class="col-3">
+              <label class="form-label small">HR</label>
+              <input type="text" name="vital_hr" class="form-control form-control-sm" value="80">
+            </div>
+            <div class="col-3">
+              <label class="form-label small">Temp (&deg;F)</label>
+              <input type="text" name="vital_temp" class="form-control form-control-sm" value="98.6">
+            </div>
+            <div class="col-3">
+              <label class="form-label small">SpO2 %</label>
+              <input type="text" name="vital_spo2" class="form-control form-control-sm" value="99">
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Allergies (comma-separated)</label>
+            <input type="text" name="allergies" class="form-control form-control-sm" value="NKDA">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small">Profile-Specific Triage Notes (Stored as JSON in NoSQL)</label>
+            <textarea name="triage_extra" rows="2" class="form-control form-control-sm" placeholder="e.g., Pain 6/10, onset 48h ago, rapid strep swab requested..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-check2-circle me-1"></i>Validate Rule 1 & Commit Check-In
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-list-task me-2 text-primary"></i>Appointment Queue (Next Step: Consultation or Checkout)</span>
+        <span class="badge bg-secondary">{{ appointments|length }} total</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Date / Time</th>
+              <th>Patient & Complaint</th>
+              <th>Attending Doctor</th>
+              <th>Visit / Record</th>
+              <th class="text-end">Workflow Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in appointments %}
+              <tr>
+                <td>#{{ a.Appointment_ID }}</td>
+                <td class="text-nowrap">{{ a.Appointment_DateTime }}</td>
+                <td>
+                  <div class="fw-semibold">{{ a.Patient_Name }}</div>
+                  <div class="text-muted text-truncate" style="max-width:210px;">{{ a.Reason_For_Visit }}</div>
+                </td>
+                <td>
+                  <div>{{ a.Doctor_Name }}</div>
+                  <div class="text-muted">{{ a.Specialty }}</div>
+                </td>
+                <td>
+                  <span class="badge {% if a.Appointment_Status == 'Completed' %}bg-success{% elif a.Appointment_Status == 'Scheduled' %}bg-primary{% else %}bg-secondary{% endif %}">
+                    {{ a.Appointment_Status }}
+                  </span>
+                  <span class="badge {% if a.Record_Status == 'Finalized' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                    {{ a.Record_Status }}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap">
+                  <a href="{{ url_for('workflow_consultation', appointment_id=a.Appointment_ID) }}" class="btn btn-sm btn-outline-primary">
+                    Consult / Chart
+                  </a>
+                  {% if a.Invoice_ID is none and a.Appointment_Status != 'Canceled' %}
+                    <a href="{{ url_for('workflow_checkout', appointment_id=a.Appointment_ID) }}" class="btn btn-sm btn-success">
+                      Checkout
+                    </a>
+                  {% elif a.Invoice_ID is not none %}
+                    <span class="badge bg-light text-dark border">Inv #{{ a.Invoice_ID }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

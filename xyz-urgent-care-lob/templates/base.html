@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}XYZ Urgent Care | Enterprise LOB Portal{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --med-navy: #122056;        /* Pantone 2766 C - Page text & headings */
+      --med-accent: #5B65DC;      /* Pantone 2726 C - Buttons, links, accent bars */
+      --med-accent-hover: #4852c7;
+      --med-soft: #EEEFFD;        /* Secondary buttons, ordered lists, subtle pills */
+      --med-bg: #FAFAFD;          /* Page background */
+      --med-surface: #FFFFFF;     /* White menu bar & cards/tiles */
+      --med-border: #E5E7F5;
+      --med-muted: #5A648A;
+      --bs-primary: #5B65DC;
+      --bs-primary-rgb: 91, 101, 220;
+      --bs-body-color: #122056;
+      --bs-body-bg: #FAFAFD;
+    }
+
+    body {
+      background-color: var(--med-bg);
+      color: var(--med-navy);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, h5, h6, .navbar-brand, .kpi-value {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      color: var(--med-navy);
+      letter-spacing: -0.02em;
+    }
+
+    code, pre, .font-monospace {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    a { color: var(--med-accent); text-decoration: none; }
+    a:hover { color: var(--med-accent-hover); }
+
+    /* White Menu Bar (#FFFFFF) */
+    .navbar-med {
+      background-color: var(--med-surface) !important;
+      border-bottom: 1px solid var(--med-border);
+      box-shadow: 0 2px 14px rgba(18, 32, 86, 0.04);
+      padding-top: 0.7rem;
+      padding-bottom: 0.7rem;
+    }
+    .navbar-med .navbar-brand {
+      font-weight: 800;
+      color: var(--med-navy) !important;
+      font-size: 1.15rem;
+    }
+    .brand-icon-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background-color: var(--med-accent);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(91, 101, 220, 0.28);
+    }
+    .navbar-med .nav-link {
+      color: var(--med-navy);
+      font-weight: 500;
+      font-size: 0.92rem;
+      padding: 0.45rem 0.85rem !important;
+      border-radius: 10px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .navbar-med .nav-link:hover,
+    .navbar-med .nav-link.active {
+      background-color: var(--med-soft);
+      color: var(--med-accent) !important;
+    }
+    .dropdown-menu {
+      border: 1px solid var(--med-border);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(18, 32, 86, 0.09);
+      padding: 0.5rem;
+    }
+    .dropdown-item {
+      border-radius: 9px;
+      color: var(--med-navy);
+      font-weight: 500;
+      padding: 0.5rem 0.85rem;
+    }
+    .dropdown-item:hover {
+      background-color: var(--med-soft);
+      color: var(--med-accent);
+    }
+
+    /* Elevated White Cards & Clickable Accent Tiles (#FFFFFF + #5B65DC bar) */
+    .card {
+      background-color: var(--med-surface);
+      border: 1px solid var(--med-border);
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(18, 32, 86, 0.04);
+    }
+    .card-header {
+      background-color: var(--med-surface);
+      border-bottom: 1px solid var(--med-border);
+      color: var(--med-navy);
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-weight: 700;
+      padding: 0.95rem 1.25rem;
+      border-top-left-radius: 16px !important;
+      border-top-right-radius: 16px !important;
+    }
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--med-border) !important;
+      border-left: none !important;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(18, 32, 86, 0.04);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background-color: #8E95EA; /* Pastel Periwinkle */
+    }
+    .kpi-card.border-success::before { background-color: #86D8C2; } /* Pastel Mint */
+    .kpi-card.border-danger::before  { background-color: #F2A2AF; } /* Pastel Rose */
+    .kpi-card.border-warning::before { background-color: #F4C983; } /* Pastel Apricot */
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px rgba(91, 101, 220, 0.12);
+      border-color: #cbd0f6 !important;
+    }
+
+    /* Buttons (#5B65DC Primary + Soft Pastel Variants) */
+    .btn {
+      font-weight: 600;
+      border-radius: 10px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background-color: var(--med-accent);
+      border-color: var(--med-accent);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(91, 101, 220, 0.22);
+    }
+    .btn-primary:hover, .btn-primary:focus {
+      background-color: var(--med-accent-hover);
+      border-color: var(--med-accent-hover);
+      color: #FFFFFF;
+    }
+    .btn-success {
+      background-color: #DFF5EE;
+      border-color: #BBE7D9;
+      color: #155E4B;
+      box-shadow: 0 3px 10px rgba(134, 216, 194, 0.22);
+    }
+    .btn-success:hover, .btn-success:focus {
+      background-color: #CBEEDF;
+      border-color: #9EDCCB;
+      color: #0F4A3B;
+    }
+    .btn-info {
+      background-color: #E4EFFE;
+      border-color: #C3DAFC;
+      color: #1E4B8F;
+    }
+    .btn-info:hover, .btn-info:focus {
+      background-color: #D2E4FD;
+      border-color: #ACCFFA;
+      color: #163B73;
+    }
+    .btn-outline-primary {
+      background-color: var(--med-soft);
+      border-color: #D9DCFA;
+      color: var(--med-accent);
+    }
+    .btn-outline-primary:hover {
+      background-color: var(--med-accent);
+      border-color: var(--med-accent);
+      color: #FFFFFF;
+    }
+    .btn-outline-secondary {
+      background-color: #F3F2FA;
+      border-color: #E0DEF2;
+      color: var(--med-navy);
+    }
+    .btn-outline-secondary:hover {
+      background-color: #E7E5F6;
+      border-color: #CFCCEB;
+      color: var(--med-navy);
+    }
+    .btn-outline-success {
+      background-color: #EAF8F3;
+      border-color: #C2E9DC;
+      color: #176652;
+    }
+    .btn-outline-success:hover {
+      background-color: #D4F1E7;
+      border-color: #A3DEC9;
+      color: #104E3E;
+    }
+    .btn-outline-warning {
+      background-color: #FFF6E6;
+      border-color: #F7DFB8;
+      color: #965710;
+    }
+    .btn-outline-warning:hover {
+      background-color: #FEEBD0;
+      border-color: #F2CE96;
+      color: #7A4409;
+    }
+    .btn-outline-danger {
+      background-color: #FDEEF1;
+      border-color: #F7CCD4;
+      color: #A43245;
+    }
+    .btn-outline-danger:hover {
+      background-color: #FADCE2;
+      border-color: #F2B5C1;
+      color: #872334;
+    }
+
+    /* Pastel Badges (Replaces heavy green/red/yellow rectangles) */
+    .badge {
+      border-radius: 8px;
+      font-weight: 600;
+      padding: 0.4em 0.68em;
+    }
+    .badge.bg-success {
+      background-color: #E3F6F0 !important;
+      color: #166551 !important;
+      border: 1px solid #BEE8DA !important;
+    }
+    .badge.bg-info {
+      background-color: #E6F0FE !important;
+      color: #245399 !important;
+      border: 1px solid #C5DBFC !important;
+    }
+    .badge.bg-warning {
+      background-color: #FFF4E1 !important;
+      color: #935611 !important;
+      border: 1px solid #F7DCB3 !important;
+    }
+    .badge.bg-danger {
+      background-color: #FDECEF !important;
+      color: #A43245 !important;
+      border: 1px solid #F6CAD2 !important;
+    }
+    .badge.bg-secondary {
+      background-color: #F1F0F9 !important;
+      color: #4D5578 !important;
+      border: 1px solid #DCD9EE !important;
+    }
+    .badge.bg-primary {
+      background-color: #EEEFFD !important;
+      color: #4852C7 !important;
+      border: 1px solid #D2D6FA !important;
+    }
+    .badge.bg-dark {
+      background-color: #EAE8F6 !important;
+      color: #122056 !important;
+      border: 1px solid #D4D1EA !important;
+    }
+    .text-success { color: #19765E !important; }
+    .text-danger  { color: #B9384D !important; }
+    .text-info    { color: #3668B8 !important; }
+    .text-warning { color: #B26A18 !important; }
+
+    /* Tables, Lists & Badges */
+    .table { color: var(--med-navy); }
+    .table thead th, .table-light th {
+      background-color: #F4F5FE !important;
+      color: var(--med-muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--med-border);
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+    }
+    .table-hover tbody tr:hover {
+      background-color: #F7F8FE;
+    }
+    .list-group-item {
+      border-color: var(--med-border);
+      color: var(--med-navy);
+    }
+    .text-primary { color: var(--med-accent) !important; }
+    .text-muted { color: var(--med-muted) !important; }
+    .bg-primary { background-color: rgba(91, 101, 220, var(--bs-bg-opacity, 1)) !important; }
+    .border-primary { border-color: var(--med-accent) !important; }
+
+    .badge-rule, .badge-med-soft {
+      background-color: var(--med-soft);
+      color: var(--med-navy);
+      border: 1px solid #d4d8fa;
+      font-weight: 600;
+      border-radius: 8px;
+    }
+
+    /* Form Controls */
+    .form-control, .form-select {
+      border-color: var(--med-border);
+      border-radius: 10px;
+      color: var(--med-navy);
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--med-accent);
+      box-shadow: 0 0 0 0.2rem rgba(91, 101, 220, 0.16);
+    }
+
+    pre.json-box {
+      background: var(--med-navy);
+      color: #EEEFFD;
+      padding: 0.95rem;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid #1e3178;
+    }
+    /* Pastel Alert Banners */
+    .alert { border-radius: 12px; border-width: 1px; }
+    .alert-success { background-color: #E8F7F2; border-color: #BCE7D9; color: #145E4C; }
+    .alert-info    { background-color: #EBF3FE; border-color: #C7DDFC; color: #1F4E91; }
+    .alert-warning { background-color: #FFF6E6; border-color: #F7DFB8; color: #8A510F; }
+    .alert-danger  { background-color: #FDEEF1; border-color: #F6CBD3; color: #9B2E40; }
+
+    /* Solid Elevated Modals (#FFFFFF surface + #EEEFFD header accent) */
+    .modal-backdrop.show {
+      background-color: #122056;
+      opacity: 0.35;
+    }
+    .modal-content {
+      background-color: #FFFFFF !important;
+      color: var(--med-navy);
+      border: 1px solid var(--med-border);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(18, 32, 86, 0.20);
+      overflow: hidden;
+    }
+    .modal-header {
+      background-color: #F4F5FE;
+      border-bottom: 1px solid var(--med-border);
+      padding: 1rem 1.35rem;
+    }
+    .modal-body {
+      background-color: #FFFFFF;
+      padding: 1.35rem;
+    }
+    .modal-footer {
+      background-color: #FAFAFD;
+      border-top: 1px solid var(--med-border);
+      padding: 0.9rem 1.35rem;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-light navbar-med sticky-top">
+    <div class="container-fluid px-4">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('dashboard') }}">
+        <span class="brand-icon-box"><i class="bi bi-hospital-fill"></i></span>
+        <span>XYZ Urgent Care <span class="badge badge-med-soft ms-1" style="font-size:0.72rem; color: var(--med-accent);">LOB PORTAL</span></span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1 ms-lg-3">
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+              <i class="bi bi-speedometer2 me-1"></i>Dashboard
+            </a>
+          </li>
+
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle {% if request.endpoint and request.endpoint.startswith('catalog_') %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown">
+              <i class="bi bi-folder2-open me-1"></i>Master Catalogs
+            </a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="{{ url_for('catalog_doctors') }}"><i class="bi bi-person-badge me-2 text-primary"></i>Doctors & Availability</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('catalog_services') }}"><i class="bi bi-clipboard2-pulse me-2 text-primary"></i>Clinical Service Catalog</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('catalog_patients') }}"><i class="bi bi-people me-2 text-primary"></i>Patients & Insurance</a></li>
+            </ul>
+          </li>
+
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle {% if request.endpoint and request.endpoint.startswith('workflow_') %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown">
+              <i class="bi bi-diagram-3 me-1"></i>Workflows
+              {% if waiting_queue_count > 0 %}
+                <span class="badge rounded-pill ms-1" style="background-color: var(--med-accent); color: #fff;">{{ waiting_queue_count }}</span>
+              {% endif %}
+            </a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="{{ url_for('workflow_schedule') }}"><i class="bi bi-calendar-plus me-2 text-primary"></i>1. Walk-In Check-In & Scheduling</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('workflow_checkout') }}"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>2. Atomic Checkout & Billing</a></li>
+            </ul>
+          </li>
+
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle {% if request.endpoint and request.endpoint.startswith('views_') %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown">
+              <i class="bi bi-table me-1"></i>Operational Views
+            </a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="{{ url_for('views_operations') }}"><i class="bi bi-intersect me-2 text-primary"></i>Active Manifest (INNER JOIN)</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('views_audit') }}"><i class="bi bi-search-heart me-2 text-primary"></i>Utilization Audit (LEFT OUTER JOIN)</a></li>
+            </ul>
+          </li>
+
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'analytics' %}active{% endif %}" href="{{ url_for('analytics') }}">
+              <i class="bi bi-bar-chart-line me-1"></i>Analytics & AI
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'polyglot_inspector' %}active{% endif %}" href="{{ url_for('polyglot_inspector') }}">
+              <i class="bi bi-layers-half me-1"></i>Polyglot Store
+            </a>
+          </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-2 small">
+          <span class="badge badge-med-soft py-2 px-2">
+            <i class="bi bi-database me-1 text-primary"></i>{{ sql_backend_label }}
+          </span>
+          <span class="badge py-2 px-2" style="background-color:#E6F0FE; color:#245399; border:1px solid #C5DBFC;">
+            <i class="bi bi-filetype-json me-1"></i>{{ doc_status.mode|upper }} Doc + KV
+          </span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid px-4 py-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi {% if category == 'success' %}bi-check-circle-fill{% elif category == 'danger' %}bi-shield-exclamation{% elif category == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container-fluid px-4 py-3 text-muted small border-top bg-white mt-4 d-flex justify-content-between flex-wrap gap-2">
+    <div>
+      <strong>XYZ Urgent Care LOB Portal</strong> &middot; Phase 1 3NF Schema + Parameterized Transactions + 3-Paradigm Polyglot Persistence
+    </div>
+    <div>
+      SQL: <code>{{ sql_backend }}</code> | Document: <code>{{ doc_status.engine }}</code> | KV: <code>{{ kv_status.engine }}</code>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Settle Invoice #{{ invoice.Invoice_ID }} | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Settle Invoice #{{ invoice.Invoice_ID }}</h2>
+    <p class="text-muted mb-0">Patient: <strong>{{ invoice.Patient_Name }}</strong> &middot; Reason: {{ invoice.Reason_For_Visit }}</p>
+  </div>
+  <span class="badge badge-rule px-3 py-2">Enforces Phase 1 Rule 5: Invoice Balance Validation</span>
+</div>
+
+<div class="card" style="max-width: 680px;">
+  <div class="card-body">
+    <div class="row g-3 mb-4 text-center">
+      <div class="col-4">
+        <div class="p-3 bg-light rounded">
+          <div class="small text-muted">Total Billed</div>
+          <div class="fs-4 fw-bold">${{ "%.2f"|format(invoice.Total_Amount) }}</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="p-3 bg-light rounded">
+          <div class="small text-muted">Current Insurance Adj.</div>
+          <div class="fs-4 fw-bold text-info">${{ "%.2f"|format(invoice.Insurance_Adjustment) }}</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="p-3 bg-light rounded">
+          <div class="small text-muted">Current Paid</div>
+          <div class="fs-4 fw-bold text-success">${{ "%.2f"|format(invoice.Amount_Paid) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('workflow_pay_invoice', invoice_id=invoice.Invoice_ID) }}">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Insurance Adjustment ($)</label>
+        <input type="number" step="0.01" min="0" name="insurance_adjustment" class="form-control" value="{{ '%.2f'|format(invoice.Insurance_Adjustment) }}" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Total Amount Paid ($)</label>
+        <input type="number" step="0.01" min="0" name="amount_paid" class="form-control" value="{{ '%.2f'|format(invoice.Amount_Paid) }}" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Updated Invoice Status</label>
+        <select name="invoice_status" class="form-select">
+          {% for st in ['Paid', 'Unpaid', 'Insurance Pending'] %}
+            <option value="{{ st }}" {% if invoice.Invoice_Status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        <div class="form-text text-danger">Rule 5: Marking <code>Paid</code> requires <code>Amount_Paid &gt;= Total_Amount - Insurance_Adjustment</code>.</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1"></i>Apply Payment Update</button>
+        <a href="{{ url_for('views_operations') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

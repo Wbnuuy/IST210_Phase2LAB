@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Exception & Utilization Audit (LEFT OUTER JOIN) | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Exception & Utilization Audit (<code>LEFT OUTER JOIN</code>)</h2>
+    <p class="text-muted mb-0">
+      Surfaces unutilized resources, unbilled encounters, never-ordered services, and self-pay gaps using relational <code>LEFT OUTER JOIN ... WHERE FK IS NULL</code>.
+    </p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- 1. Idle Doctors -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-person-exclamation me-2 text-warning"></i>Unassigned / Idle Doctors (<code>Doctor LEFT JOIN Appointment</code>)</span>
+        <span class="badge bg-warning text-dark">{{ idle_doctors|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>ID</th><th>Doctor</th><th>Specialty</th><th>Op Status</th><th>Catalog</th></tr>
+          </thead>
+          <tbody>
+            {% for d in idle_doctors %}
+              <tr>
+                <td>#{{ d.Doctor_ID }}</td>
+                <td class="fw-semibold">{{ d.Doctor_Name }}</td>
+                <td>{{ d.Specialty }}</td>
+                <td><span class="badge bg-secondary">{{ d.Operational_Status }}</span></td>
+                <td>{{ 'Active' if d.Is_Active == 1 else 'Archived' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-muted text-center py-3">All doctors have assigned appointments.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Never-Billed Services -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-clipboard-x me-2 text-danger"></i>Never-Billed Services (<code>Service_Item LEFT JOIN Invoice_Line_Item</code>)</span>
+        <span class="badge bg-danger">{{ unused_services|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>ID</th><th>Service Name</th><th class="text-end">Standard Price</th><th>Catalog</th></tr>
+          </thead>
+          <tbody>
+            {% for s in unused_services %}
+              <tr>
+                <td>#{{ s.Service_ID }}</td>
+                <td class="fw-semibold">{{ s.Service_Name }}</td>
+                <td class="text-end">${{ "%.2f"|format(s.Standard_Price) }}</td>
+                <td>{{ 'Active' if s.Is_Active == 1 else 'Archived' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-muted text-center py-3">Every service item has been billed at least once.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Unbilled Appointments -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-receipt me-2 text-primary"></i>Active/Completed Visits Missing Invoice (<code>Appointment LEFT JOIN Invoice</code>)</span>
+        <span class="badge bg-primary">{{ unbilled_appointments|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>Appt #</th><th>Patient</th><th>Doctor</th><th>State</th><th class="text-end">Action</th></tr>
+          </thead>
+          <tbody>
+            {% for u in unbilled_appointments %}
+              <tr>
+                <td>#{{ u.Appointment_ID }}</td>
+                <td class="fw-semibold">{{ u.Patient_Name }}</td>
+                <td>{{ u.Doctor_Name }}</td>
+                <td>{{ u.Appointment_Status }} / {{ u.Record_Status }}</td>
+                <td class="text-end">
+                  <a href="{{ url_for('workflow_checkout', appointment_id=u.Appointment_ID) }}" class="btn btn-sm btn-success">Checkout</a>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-muted text-center py-3">Zero unbilled visits found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Patients with Zero Visits & Self-Pay Patients -->
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-person-dash me-2 text-info"></i>Patients With Zero Visits (<code>Patient LEFT JOIN Appointment</code>)</span>
+        <span class="badge bg-info text-dark">{{ patients_no_visits|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>ID</th><th>Patient</th><th>Phone</th><th>Consent</th><th>Catalog</th></tr>
+          </thead>
+          <tbody>
+            {% for p in patients_no_visits %}
+              <tr>
+                <td>#{{ p.Patient_ID }}</td>
+                <td class="fw-semibold">{{ p.Patient_Name }}</td>
+                <td>{{ p.Phone }}</td>
+                <td>{{ p.Signed_Consent_Form_Status }}</td>
+                <td>{{ 'Active' if p.Is_Active == 1 else 'Archived' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-credit-card-2-back me-2 text-secondary"></i>Self-Pay Patients (No Insurance Policy on File)</span>
+        <span class="badge bg-secondary">{{ self_pay_patients|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>ID</th><th>Patient</th><th>City, State</th><th>Consent</th></tr>
+          </thead>
+          <tbody>
+            {% for p in self_pay_patients %}
+              <tr>
+                <td>#{{ p.Patient_ID }}</td>
+                <td class="fw-semibold">{{ p.Patient_Name }}</td>
+                <td>{{ p.City }}, {{ p.State }}</td>
+                <td>{{ p.Signed_Consent_Form_Status }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

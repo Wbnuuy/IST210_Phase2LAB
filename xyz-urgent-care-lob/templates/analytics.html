@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Executive Analytics & AI Assistant | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Executive Analytics (<code>GROUP BY</code> / <code>HAVING</code>) & AI Query Assistant</h2>
+    <p class="text-muted mb-0">Multi-dimensional SQL aggregations plus Natural Language-to-SQL and Executive Operations Brief (+5% AI Extra Credit).</p>
+  </div>
+  <form method="POST" action="{{ url_for('analytics') }}">
+    <input type="hidden" name="action" value="ai_brief">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-stars me-1"></i>Generate AI Executive Brief</button>
+  </form>
+</div>
+
+{% if ai_brief %}
+<div class="card border-primary border-2 mb-4">
+  <div class="card-header bg-primary bg-opacity-10 text-primary d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-robot me-2"></i>AI Executive Operations Summary & Recommendations</span>
+    <span class="badge bg-primary">{{ ai_brief.engine }}</span>
+  </div>
+  <div class="card-body">
+    <p class="mb-2">{{ ai_brief.summary }}</p>
+    {% if ai_brief.recommendations %}
+      <ul class="mb-0">
+        {% for rec in ai_brief.recommendations %}
+          <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Natural Language-to-SQL Assistant -->
+<div class="card border-info mb-4">
+  <div class="card-header bg-info bg-opacity-10 text-dark d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-chat-square-text-fill text-info me-2"></i>AI Natural Language-to-SQL Query Bar (Read-Only Guarded)</span>
+    <span class="badge bg-dark">SQL Injection & DML Protected</span>
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('analytics') }}" class="row g-2 mb-3">
+      <input type="hidden" name="action" value="nl_sql">
+      <div class="col-md-10">
+        <input type="text" name="nl_question" id="nlInput" class="form-control" value="{{ nl_question }}" placeholder="Ask in plain English: e.g., Which patients have unpaid balances?">
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-info w-100 fw-semibold">Run AI Query</button>
+      </div>
+    </form>
+    <div class="d-flex flex-wrap gap-2 small">
+      <span class="text-muted">Try:</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="askPreset('Which patients have unpaid balances?')">Unpaid balances</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="askPreset('Show doctors with zero appointments')">Idle doctors</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="askPreset('Compare historical invoice prices vs current catalog prices')">Historical price differences</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="askPreset('Which services were never ordered?')">Never-ordered services</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="askPreset('Show revenue and workload by doctor')">Doctor revenue ranking</button>
+    </div>
+
+    {% if nl_result %}
+      <hr>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <strong>{{ nl_result.explanation or nl_result.question }}</strong>
+        <span class="badge bg-secondary">{{ nl_result.engine }}</span>
+      </div>
+      <pre class="json-box mb-3">{{ nl_result.sql }}</pre>
+      {% if nl_result.error %}
+        <div class="alert alert-danger mb-0">{{ nl_result.error }}</div>
+      {% else %}
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered mb-0 small">
+            <thead class="table-light">
+              <tr>{% for col in nl_result.columns %}<th>{{ col }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+              {% for r in nl_result.rows %}
+                <tr>{% for col in nl_result.columns %}<td>{{ r[col] }}</td>{% endfor %}</tr>
+              {% else %}
+                <tr><td colspan="{{ nl_result.columns|length or 1 }}" class="text-center text-muted">0 rows returned.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- HAVING Threshold Filter Bar -->
+<form method="GET" action="{{ url_for('analytics') }}" class="card mb-4">
+  <div class="card-body row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Doctor <code>HAVING Visits &gt;=</code></label>
+      <input type="number" min="0" name="min_visits" class="form-control" value="{{ min_visits }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Service <code>HAVING Units &gt;=</code></label>
+      <input type="number" min="0" name="min_units" class="form-control" value="{{ min_units }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Patient AR <code>HAVING Balance &gt;</code> ($)</label>
+      <input type="number" min="0" step="1" name="min_balance" class="form-control" value="{{ min_balance }}">
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-primary w-100">Apply <code>HAVING</code> Thresholds</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Clinician Revenue & Utilization (<code>GROUP BY Doctor HAVING COUNT &gt;= {{ min_visits }}</code>)</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Doctor</th><th>Specialty</th><th class="text-center">Visits</th><th class="text-end">Gross</th><th class="text-end">Avg</th><th class="text-end">Collected</th></tr>
+          </thead>
+          <tbody>
+            {% for d in doctor_kpis %}
+              <tr>
+                <td class="fw-semibold">{{ d.Doctor_Name }}</td>
+                <td>{{ d.Specialty }}</td>
+                <td class="text-center">{{ d.Visit_Count }}</td>
+                <td class="text-end">${{ "%.2f"|format(d.Gross_Billed or 0) }}</td>
+                <td class="text-end">${{ "%.2f"|format(d.Avg_Visit_Bill or 0) }}</td>
+                <td class="text-end text-success">${{ "%.2f"|format(d.Net_Collected or 0) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Service Catalog Performance (<code>GROUP BY Service HAVING SUM(Qty) &gt;= {{ min_units }}</code>)</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Service</th><th class="text-center">Units</th><th class="text-end">Catalog $</th><th class="text-end">Avg Hist. $</th><th class="text-end">Hist. Revenue</th></tr>
+          </thead>
+          <tbody>
+            {% for s in service_kpis %}
+              <tr>
+                <td class="fw-semibold">{{ s.Service_Name }}</td>
+                <td class="text-center">{{ s.Total_Units_Billed }}</td>
+                <td class="text-end">${{ "%.2f"|format(s.Standard_Price) }}</td>
+                <td class="text-end">${{ "%.2f"|format(s.Avg_Historical_Price or 0) }}</td>
+                <td class="text-end fw-semibold">${{ "%.2f"|format(s.Historical_Revenue or 0) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Insurance Payer & Verification Mix (<code>GROUP BY Payer, Verification</code>)</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Payer</th><th>Verification</th><th class="text-center">Patients</th><th class="text-end">Assoc. Billed</th><th class="text-end">Ins. Adj</th></tr>
+          </thead>
+          <tbody>
+            {% for p in payer_kpis %}
+              <tr>
+                <td class="fw-semibold">{{ p.Payer_Name }}</td>
+                <td>{{ p.Verification_Status }}</td>
+                <td class="text-center">{{ p.Patient_Count }}</td>
+                <td class="text-end">${{ "%.2f"|format(p.Gross_Billed or 0) }}</td>
+                <td class="text-end text-info">${{ "%.2f"|format(p.Total_Insurance_Adjustment or 0) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Outstanding Patient Balances (<code>GROUP BY Patient HAVING Balance &gt; {{ min_balance }}</code>)</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Patient</th><th>Phone</th><th class="text-center">Open Invoices</th><th class="text-end">Total Billed</th><th class="text-end">Balance Due</th></tr>
+          </thead>
+          <tbody>
+            {% for o in outstanding %}
+              <tr>
+                <td class="fw-semibold">{{ o.Patient_Name }}</td>
+                <td>{{ o.Phone }}</td>
+                <td class="text-center">{{ o.Open_Invoice_Count }}</td>
+                <td class="text-end">${{ "%.2f"|format(o.Total_Billed) }}</td>
+                <td class="text-end fw-bold text-danger">${{ "%.2f"|format(o.Total_Balance_Due) }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No accounts exceed ${{ "%.2f"|format(min_balance) }} balance.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function askPreset(q) {
+    document.getElementById('nlInput').value = q;
+  }
+</script>
+{% endblock %}

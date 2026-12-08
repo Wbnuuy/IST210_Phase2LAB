@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Workflow 2: Clinical Consultation #{{ appt.Appointment_ID }} | XYZ Urgent Care{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Workflow 2: Clinical Consultation & Medical Record Finalization</h2>
+    <p class="text-muted mb-0">
+      Appointment #{{ appt.Appointment_ID }} &middot; Patient: <strong>{{ appt.Patient_Name }}</strong> &middot; Attending: <strong>{{ appt.Doctor_Name }}</strong>
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <span class="badge badge-rule px-3 py-2"><i class="bi bi-shield-check me-1"></i>Enforces Phase 1 Rule 3: Medical Record Completion</span>
+    <a href="{{ url_for('workflow_schedule') }}" class="btn btn-outline-secondary btn-sm">Back to Queue</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-medical me-2 text-primary"></i>Physician Evaluation & Record Status</span>
+        <span class="badge {% if appt.Record_Status == 'Finalized' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+          Current Record: {{ appt.Record_Status }}
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-light border small mb-3">
+          <strong>Chief Complaint:</strong> {{ appt.Reason_For_Visit }}<br>
+          <strong>Consent Status:</strong> {{ appt.Signed_Consent_Form_Status }} &middot; <strong>Scheduled:</strong> {{ appt.Appointment_DateTime }}
+        </div>
+
+        <form method="POST" action="{{ url_for('workflow_consultation', appointment_id=appt.Appointment_ID) }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Doctor Clinical Notes</label>
+            <textarea name="doctor_notes" rows="3" class="form-control" placeholder="Physical exam findings, vitals review, clinical observations...">{{ appt.Doctor_Notes or '' }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Official Diagnosis</label>
+            <input type="text" name="diagnosis" class="form-control" value="{{ appt.Diagnosis or '' }}" placeholder="e.g., Acute Streptococcal Pharyngitis">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Treatment Plan & Discharge Instructions</label>
+            <textarea name="treatment_plan" rows="3" class="form-control" placeholder="Medications, lab work, follow-up criteria...">{{ appt.Treatment_Plan or '' }}</textarea>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Medical Record Status (Rule 3)</label>
+              <select name="record_status" class="form-select">
+                <option value="Draft" {% if appt.Record_Status == 'Draft' %}selected{% endif %}>Draft (Partial Entry Allowed)</option>
+                <option value="Finalized" {% if appt.Record_Status == 'Finalized' %}selected{% endif %}>Finalized (Requires All 3 Clinical Fields)</option>
+              </select>
+              <div class="form-text text-danger">Demo Rule 3: Selecting <code>Finalized</code> with any blank clinical field triggers <code>ROLLBACK</code>.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Appointment Status</label>
+              <select name="appointment_status" class="form-select">
+                <option value="Scheduled" {% if appt.Appointment_Status == 'Scheduled' %}selected{% endif %}>Scheduled</option>
+                <option value="Completed" {% if appt.Appointment_Status == 'Completed' %}selected{% endif %}>Completed</option>
+                <option value="Canceled" {% if appt.Appointment_Status == 'Canceled' %}selected{% endif %}>Canceled</option>
+              </select>
+            </div>
+          </div>
+
+          <hr>
+          <div class="small fw-semibold text-success text-uppercase mb-2">
+            <i class="bi bi-filetype-json me-1"></i>Polyglot Encounter Attachments (NoSQL Document Store)
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small">Lab Orders (comma-separated)</label>
+              <input type="text" name="lab_orders" class="form-control form-control-sm"
+                     value="{{ (intake_doc.clinical_encounter_extras.lab_orders | join(', ')) if intake_doc and intake_doc.clinical_encounter_extras else '' }}"
+                     placeholder="e.g., Rapid Strep, CBC">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">Prescriptions (comma-separated)</label>
+              <input type="text" name="prescriptions" class="form-control form-control-sm"
+                     value="{{ (intake_doc.clinical_encounter_extras.prescriptions | join(', ')) if intake_doc and intake_doc.clinical_encounter_extras else '' }}"
+                     placeholder="e.g., Amoxicillin 500mg BID">
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-save me-1"></i>Save Clinical Evaluation
+            </button>
+            {% if appt.Invoice_ID is none and appt.Appointment_Status != 'Canceled' %}
+              <a href="{{ url_for('workflow_checkout', appointment_id=appt.Appointment_ID) }}" class="btn btn-success">
+                Proceed to Checkout & Billing <i class="bi bi-arrow-right ms-1"></i>
+              </a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-filetype-json me-2 text-success"></i>Polyglot Triage & Encounter JSON Document</div>
+      <div class="card-body">
+        {% if intake_doc %}
+          <pre class="json-box mb-0">{{ intake_doc | tojson(indent=2) }}</pre>
+        {% else %}
+          <p class="text-muted small mb-0">
+            No NoSQL intake packet recorded for this historical appointment yet. Saving this form will attach a Polyglot encounter document automatically!
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+# Core Web & Config Dependencies
+Flask>=3.0.0
+python-dotenv>=1.0.0
+
+# Relational SQL Server / Azure SQL Driver (required when DB_BACKEND=azuresql)
+pyodbc>=5.0.0
+
+# Polyglot Persistence Optional Cloud Drivers
+# (App falls back seamlessly to local JSON Document & TTL KV stores when set to "local")
+pymongo>=4.6.0
+redis>=5.0.0
+
+# Optional AI Integration (Extra Credit - Gemini API)
+# (App includes a built-in deterministic NL-to-SQL & Executive Brief engine when offline)
+google-genai>=1.0.0
